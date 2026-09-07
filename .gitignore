@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+service_account.json
+*.pem
+*.key
+
+# Build and packaging output
+build/
+dist/
+*.spec
+
+# Browser profiles and local automation state
+chrome_profile/
+
+# Generated exports and local data
+exports/
+*.db
+*.sqlite3
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
