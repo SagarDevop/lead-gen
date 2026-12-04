@@ -75,13 +75,18 @@ def init_db():
 
 
 DEFAULT_TEMPLATES = {
-    "template_wa_initial": """{Hi|Hello|Hey} {name}! {Hope you are having a wonderful week|Hope all is well with {name}}.
+    "template_wa_initial": """Hello {name},
+Dinesh here from Shree Dev Paint Service, Rajkot.
 
-{Noticed your impressive|Saw your great} {rating}★ rating on Google Maps for {category} in {location}.
+We work on painting and finishing projects for residential and commercial spaces.
 
-I noticed you don't have a modern active website listed for {name}. We are building 3 FREE custom website previews for top {category} businesses in {location} to expand our local portfolio.
+I’m reaching out to connect with you regarding any ongoing or upcoming projects that may require painting or finishing work.
 
-Would you be open to seeing a quick, free interactive demo for {name}? No cost or obligation at all! :)""",
+We also provide attractive referral benefits & margins for partner architects.
+
+If you have any requirement, please feel free to let me know.
+
+Thank you.""",
 
     "template_wa_followup_1": """{Hi|Hello|Hey} {name}! {Just following up on my previous message|Just checking in|Quick follow-up} regarding the *FREE custom website* for {name} in {location}.
 

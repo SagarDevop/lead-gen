@@ -1,20 +1,20 @@
 @echo off
-title Xwaked WhatsApp Automation
-cd /d "C:\arin-automation"
+title Xwaked Automation & Outreach CLI Suite
+cd /d "%~dp0"
 
 echo ===================================================
-echo         Xwaked WhatsApp Automation Launcher
+echo     Xwaked Lead Gen & Outreach CLI Control Center
 echo ===================================================
 echo.
 
 if not exist "venv\Scripts\python.exe" (
-    echo [ERROR] Virtual environment not found in C:\arin-automation\venv
+    echo [ERROR] Virtual environment not found in %~dp0venv
     echo Please make sure the venv is properly installed.
     pause
     exit /b 1
 )
 
-"venv\Scripts\python.exe" "main.py"
+.\venv\Scripts\python.exe main.py
 
 echo.
 echo ===================================================

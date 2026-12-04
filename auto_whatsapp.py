@@ -24,14 +24,31 @@ from webdriver_manager.chrome import ChromeDriverManager
 load_dotenv()
 
 # Configuration
-SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1gLjKrjjMYqTnPC0hbZRSHSSiG7pedvg9UrOn9wkZb_k")
+SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1h0Yc_j7U3OgNGlRliMfLj5dWEmxwcjq-wOM8FjX2_cc")
 WORKSHEET_NAME = None
+
+
+def cleanup_corrupted_profile(profile_path):
+    """Removes 0-byte preference or JSON files that cause Chrome startup failures."""
+    if not os.path.exists(profile_path):
+        return
+    for root, _, files in os.walk(profile_path):
+        for file in files:
+            file_lower = file.lower()
+            if file_lower in ["preferences", "secure preferences", "local state"] or file_lower.endswith(".json"):
+                full_path = os.path.join(root, file)
+                try:
+                    if os.path.isfile(full_path) and os.path.getsize(full_path) == 0:
+                        os.remove(full_path)
+                except Exception:
+                    pass
 
 
 def start_driver():
     """Initializes and returns an optimized Chrome WebDriver session."""
     chrome_options = Options()
     profile_path = os.path.abspath("chrome_profile")
+    cleanup_corrupted_profile(profile_path)
 
     chrome_options.add_argument(f"--user-data-dir={profile_path}")
     chrome_options.add_argument("--disable-notifications")
@@ -486,15 +503,101 @@ def run_whatsapp_campaign(campaign_mode="INITIAL"):
     return success_count
 
 
+def run_whatsapp_db_campaign(campaign_mode="INITIAL"):
+    """Runs WhatsApp outreach directly from local SQLite database leads."""
+    leads = db_manager.get_pending_whatsapp_leads(campaign_mode)
+    if not leads:
+        print(f"\n[INFO] No qualifying leads found in local database for '{campaign_mode}' campaign.")
+        if campaign_mode == "FOLLOWUP_1":
+            print("👉 (Tip: Run Initial Outreach first to mark leads as 'Sent' before sending Follow-Up 1).")
+        return 0
+
+    print(f"\n[TARGET] Found {len(leads)} leads in local database ready for {campaign_mode} campaign.")
+    driver = start_driver()
+    print("[INFO] Chrome launched. Loading WhatsApp Web...")
+    driver.get("https://web.whatsapp.com")
+    input("\n>>> Press ENTER when WhatsApp Web is fully loaded & logged in: ")
+
+    sent_count = 0
+    replied_count = 0
+    fail_count = 0
+
+    try:
+        for lead in leads:
+            lead_id = lead["id"]
+            name = lead["name"]
+            category = lead["category"]
+            address = lead["address"]
+            phone = lead["phone"]
+            rating = lead.get("rating", "N/A")
+            reviews = lead.get("reviews", "0")
+            lead_tag = lead.get("lead_tag", "🔥 No Website")
+
+            if campaign_mode in ["INITIAL", "RETRY_FAILED"]:
+                msg = generate_initial_message(category, name, address, rating=rating, reviews=reviews, lead_tag=lead_tag)
+                next_status = "Sent"
+                is_follow = False
+            elif campaign_mode == "FOLLOWUP_1":
+                msg = generate_followup_1(category, name, address)
+                next_status = "Follow-Up 1 Sent"
+                is_follow = True
+            else:
+                msg = generate_followup_2(category, name, address)
+                next_status = "Follow-Up 2 Sent"
+                is_follow = True
+
+            print(f"\n[SENDING] {name} ({phone})...")
+            success, info = send_whatsapp_message(driver, phone, msg, is_followup=is_follow)
+
+            if success:
+                db_manager.update_whatsapp_status(lead_id, next_status)
+                print(f"  [SUCCESS ✓] {name}: {next_status}!")
+                sent_count += 1
+                delay = random.randint(8, 14)
+                print(f"  [SAFE DELAY] Waiting {delay}s before next message...")
+                time.sleep(delay)
+            elif info == "LEAD_REPLIED":
+                db_manager.update_whatsapp_status(lead_id, "🟢 Replied")
+                print(f"  [🟢 ALERT] {name} has already replied! Marked as '🟢 Replied'.")
+                replied_count += 1
+                time.sleep(1.5)
+            elif info == "SESSION_LOGGED_OUT":
+                print("\n⚠️ [ALERT] WhatsApp Web logged out! Please scan QR code...")
+                input(">>> Press ENTER once logged back in: ")
+                s_retry, inf_retry = send_whatsapp_message(driver, phone, msg, is_followup=is_follow)
+                if s_retry:
+                    db_manager.update_whatsapp_status(lead_id, next_status)
+                    print(f"  [SUCCESS ✓] {name}: {next_status} on Retry!")
+                    sent_count += 1
+                elif inf_retry == "LEAD_REPLIED":
+                    db_manager.update_whatsapp_status(lead_id, "🟢 Replied")
+                    replied_count += 1
+                else:
+                    db_manager.update_whatsapp_status(lead_id, f"Failed: {inf_retry[:35]}")
+                    fail_count += 1
+            else:
+                db_manager.update_whatsapp_status(lead_id, f"Failed: {info[:35]}")
+                print(f"  [FAILED ✗] {name}: {info}")
+                fail_count += 1
+                time.sleep(2)
+    finally:
+        print("\n" + "=" * 68)
+        print(f"🎉 [{campaign_mode} CAMPAIGN FINISHED] Delivered: {sent_count} | Replied: {replied_count} | Failed: {fail_count}")
+        print("=" * 68)
+        driver.quit()
+
+    return sent_count
+
+
 def main():
     """Interactive CLI menu for WhatsApp Campaign Selection."""
     print("=" * 68)
-    print("           💬 XWAKED WHATSAPP CAMPAIGN SELECTOR")
+    print("     💬 XWAKED WHATSAPP CAMPAIGN SELECTOR (GOOGLE SHEET)")
     print("=" * 68)
-    print("Select WhatsApp Outreach Type:")
-    print("  1️⃣  💬 Initial Pitch Outreach (To Pending Leads)")
-    print("  2️⃣  🔄 Smart Follow-Up 1 (With Reply-Detection)")
-    print("  3️⃣  🔥 Final Follow-Up 2 (With Reply-Detection)")
+    print("Select WhatsApp Outreach Stage:")
+    print("  1️⃣  💬 Initial Pitch Outreach (To Pending Leads in Sheet)")
+    print("  2️⃣  🔄 Smart Follow-Up 1 (To 'Sent' Leads with Reply-Detection)")
+    print("  3️⃣  🔥 Final Follow-Up 2 (To 'Follow-Up 1 Sent' Leads)")
     print("-" * 68)
     choice = input("Enter choice (1/2/3, default 1): ").strip()
 
@@ -508,3 +611,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+

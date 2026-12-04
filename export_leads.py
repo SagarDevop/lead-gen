@@ -18,7 +18,7 @@ except Exception:
 
 load_dotenv()
 
-SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1gLjKrjjMYqTnPC0hbZRSHSSiG7pedvg9UrOn9wkZb_k")
+SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1h0Yc_j7U3OgNGlRliMfLj5dWEmxwcjq-wOM8FjX2_cc")
 WORKSHEET_NAME = None
 EXPORTS_DIR = os.path.abspath("exports")
 

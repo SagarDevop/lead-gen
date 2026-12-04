@@ -23,7 +23,7 @@ except Exception:
 
 load_dotenv()
 
-SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1gLjKrjjMYqTnPC0hbZRSHSSiG7pedvg9UrOn9wkZb_k")
+SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1h0Yc_j7U3OgNGlRliMfLj5dWEmxwcjq-wOM8FjX2_cc")
 WORKSHEET_NAME = None
 
 STANDARDIZED_HEADERS = [
@@ -68,6 +68,15 @@ def get_sheet():
         pass
 
     return sheet
+
+
+def clear_sheet_data():
+    """Completely clears all data rows from the Google Sheet and resets standard headers."""
+    sheet = get_sheet()
+    sheet.clear()
+    sheet.update("A1:K1", [STANDARDIZED_HEADERS])
+    return True
+
 
 
 def clean_phone_number(raw_number, default_country_code="91"):
@@ -338,11 +347,13 @@ def get_existing_phone_numbers(sheet):
         return set()
 
 
-def scrape_google_maps_leads(category_input, location_input, max_leads=10, filter_mode="TARGET_ONLY", headless=True, log_callback=None):
-    """Two-Phase Scraper with Smart Website, Email & Rating Filters:
+def scrape_google_maps_leads(category_input, location_input, max_leads=10, filter_mode="TARGET_ONLY", min_rating=0.0, min_reviews=0, headless=True, log_callback=None):
+    """Two-Phase Scraper with Smart Website, Email, Rating & Review Filters:
     - filter_mode="TARGET_ONLY": Collects ONLY businesses with No Website or Poor/Broken/Wix/Wordpress/Social sites.
     - filter_mode="NO_WEBSITE_ONLY": Collects ONLY businesses with zero website / social only.
     - filter_mode="ALL": Collects all businesses.
+    - min_rating: Discards businesses with star rating below this threshold (e.g. 4.0).
+    - min_reviews: Discards businesses with review count below this threshold (e.g. 20).
     """
     def log(msg):
         print(msg)
@@ -359,11 +370,16 @@ def scrape_google_maps_leads(category_input, location_input, max_leads=10, filte
     log(f"🔍 SEARCHING GOOGLE MAPS FOR: '{query}'")
     log(f"🎯 TARGET LEADS WANTED: {max_leads}")
     if filter_mode == "TARGET_ONLY":
-        log("🛡️ FILTER: Only 'No Website' + 'Poor/Broken/Wix/Social Profiles'")
+        log("🛡️ WEBSITE FILTER: Only 'No Website' + 'Poor/Broken/Wix/Social Profiles'")
     elif filter_mode == "NO_WEBSITE_ONLY":
-        log("🛡️ FILTER: Strictly 'No Website' / 'Social Profiles Only'")
+        log("🛡️ WEBSITE FILTER: Strictly 'No Website' / 'Social Profiles Only'")
     else:
-        log("🛡️ FILTER: All Businesses (No Filter)")
+        log("🛡️ WEBSITE FILTER: All Businesses (No Website Filter)")
+
+    if min_rating > 0.0:
+        log(f"⭐ MIN RATING REQUIRED: {min_rating}★ and above")
+    if min_reviews > 0:
+        log(f"📝 MIN REVIEWS REQUIRED: {min_reviews}+ reviews")
     log("=" * 65 + "\n")
 
     driver = start_scraper_driver(headless=headless)
@@ -540,7 +556,29 @@ def scrape_google_maps_leads(category_input, location_input, max_leads=10, filte
                         log(f"  [– FILTERED OUT] {name} -> Has custom website ({website[:30]}...)")
                         continue
 
-                # 3. Scrape email from website or social page if not found yet
+                # 3. Star Rating Filter
+                if min_rating > 0.0:
+                    try:
+                        r_num = float(rating) if rating and rating != "N/A" else 0.0
+                    except (ValueError, TypeError):
+                        r_num = 0.0
+
+                    if r_num < min_rating:
+                        log(f"  [– FILTERED OUT] {name} -> Rating {r_num}★ is below minimum required {min_rating}★")
+                        continue
+
+                # 4. Review Count Filter
+                if min_reviews > 0:
+                    try:
+                        clean_rev = int(re.sub(r'[^\d]', '', str(reviews))) if reviews else 0
+                    except (ValueError, TypeError):
+                        clean_rev = 0
+
+                    if clean_rev < min_reviews:
+                        log(f"  [– FILTERED OUT] {name} -> Review count ({clean_rev}) is below minimum required {min_reviews}")
+                        continue
+
+                # 5. Scrape email from website or social page if not found yet
                 if not email and website:
                     email = scrape_website_email(website)
 
@@ -622,6 +660,7 @@ def push_leads_to_sheet(leads):
 
 def run_interactive_scraper():
     """Interactive CLI interface for entering category, location, max lead count, and filters."""
+    import db_manager
     print("=" * 65)
     print("     🚀 XWAKED SMART LEAD SCRAPER & QUALIFICATION SYSTEM")
     print("=" * 65)
@@ -655,11 +694,40 @@ def run_interactive_scraper():
     else:
         filter_mode = "TARGET_ONLY"
 
-    leads = scrape_google_maps_leads(category, location, max_leads=max_leads, filter_mode=filter_mode, headless=True)
-    added_count = push_leads_to_sheet(leads)
+    print("\n" + "-" * 65)
+    print("⭐ RATING & REVIEW FILTERS (Optional):")
+    print("  Press ENTER to skip or specify minimum thresholds:")
+    r_input = input("👉 Minimum Star Rating (e.g. 4.0, 4.5, or ENTER for any): ").strip()
+    try:
+        min_rating = float(r_input) if r_input else 0.0
+    except ValueError:
+        min_rating = 0.0
 
+    rev_input = input("👉 Minimum Reviews Count (e.g. 10, 25, 50, or ENTER for any): ").strip()
+    try:
+        min_reviews = int(rev_input) if rev_input else 0
+    except ValueError:
+        min_reviews = 0
+
+    headless_choice = input("\n👉 Run Chrome headless in background? (y/n, default y): ").strip().lower()
+    headless = headless_choice != "n"
+
+    leads = scrape_google_maps_leads(
+        category,
+        location,
+        max_leads=max_leads,
+        filter_mode=filter_mode,
+        min_rating=min_rating,
+        min_reviews=min_reviews,
+        headless=headless
+    )
+
+    # Push directly to primary Google Sheet
+    added_count = push_leads_to_sheet(leads)
     return added_count
 
 
 if __name__ == "__main__":
     run_interactive_scraper()
+
+

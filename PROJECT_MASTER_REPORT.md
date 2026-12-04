@@ -40,15 +40,14 @@ Xwaked Pro compresses this entire 6-hour workflow into **a 2-minute 1-click auto
 
 | Component | Technology Used | Purpose / Advantage |
 | :--- | :--- | :--- |
-| **User Interface (GUI)** | `CustomTkinter` + `Tkinter.ttk` | Modern Windows 11 Dark Mode UI with responsive sidebar navigation and live progress tracking. |
-| **Brand Identity** | `Pillow (PIL)` + Windows `AppUserModelID` | Custom multi-resolution logo branding (`.ico` & `.png`) for Taskbar and Title bar. |
+| **User Interface** | Terminal CLI / Interactive Console | Fast, keyboard-driven control center with real-time progress logs and zero GUI overhead. |
 | **Web Scraping Engine** | `Selenium WebDriver` + `ChromeDriverManager` | Automated headless Google Maps crawling, place discovery, and phone/address extraction. |
 | **Local Database Engine** | `SQLite3` (Embedded in `%APPDATA%`) | Zero-configuration private database. Requires **no server or Google Cloud account** for end users. |
 | **Email Enrichment** | `Requests` + `BeautifulSoup` + Regex Engine | Deep-web background search engine for finding business emails from websites & social listings. |
 | **WhatsApp Automation** | Headless/UI Chrome + DOM Selector Matrix | Anti-ban Spintax engine, 3-stage follow-up funnel, live reply-detection, and auto-retry. |
 | **Cold Email Engine** | Python `smtplib` + `email.mime` (SSL/TLS) | Free high-inbox deliverability outreach using user's personal Gmail App Password. |
 | **Data Export Engine** | `OpenPyXL` + `CSV` | Generates executive spreadsheets with dark slate headers, auto-fitted columns, and color status badges. |
-| **Binary Compiler** | `PyInstaller` | Bundles entire code, assets, and dependencies into a single double-clickable `Xwaked_LeadGen_Pro.exe`. |
+| **Execution Runner** | Python 3 + `run_automation.bat` | 1-Click interactive terminal launch directly from Windows desktop or command line. |
 
 ---
 
@@ -129,8 +128,8 @@ Xwaked Pro compresses this entire 6-hour workflow into **a 2-minute 1-click auto
   * Visual interactive table showing ID, Name, Category, Phone, Rating, Lead Tag, WhatsApp Status, and Email.
 * **✏️ Edit Lead Modal (Button & Double-Click)**:
   * Full popup editor to update lead name, category, contact info, and override campaign statuses.
-* **🗑️ Delete Single Lead**:
-  * 1-Click removal of invalid or unwanted records with safety confirmation.
+* **🗑️ Delete Single / All Leads Data**:
+  * Option to clear individual leads or wipe the entire Google Sheet & local database with confirmation prompts and header auto-reset.
 * **1-Click Formatted Spreadsheets**:
   * **Excel (`.xlsx`)**: Formatted with dark headers, centered badges, and auto-adjusted column widths.
   * **CSV (`.csv`)**: Universal format for importing into any CRM (HubSpot, Notion, Zoho).
@@ -183,14 +182,14 @@ Xwaked Pro compresses this entire 6-hour workflow into **a 2-minute 1-click auto
 
 ---
 
-## 🚀 6. How to Build & Distribute the `.EXE`
-
-To compile the entire software into a single executable for distribution:
+## 🚀 6. How to Run the Automation Suite (CLI)
+ 
+Launch the interactive terminal suite with:
 
 ```powershell
-# Double-click build_exe.bat or run:
-.\venv\Scripts\pyinstaller.exe --noconsole --onefile --icon="assets\icon.ico" --add-data "assets;assets" --name="Xwaked_LeadGen_Pro" app_gui.py
+# Double-click run_automation.bat or run:
+.\venv\Scripts\python.exe main.py
 ```
 
-* **Result**: `dist\Xwaked_LeadGen_Pro.exe`
-* The file can be copied to any Windows computer and **runs instantly with zero Python installation**!
+* **Interactive Terminal Menu**: Choose between Google Maps Lead Scraping, Email Enrichment, WhatsApp Outreach, Cold Emailing, and Local Database Management.
+* **100% Terminal-Native**: No GUI overhead, works over SSH/headless setups, fast and responsive.

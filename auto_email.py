@@ -22,7 +22,7 @@ load_dotenv()
 GMAIL_SENDER_EMAIL = os.getenv("GMAIL_SENDER_EMAIL", "")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "")
 SENDER_NAME = os.getenv("SENDER_NAME", "Xwaked Web Agency")
-SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1gLjKrjjMYqTnPC0hbZRSHSSiG7pedvg9UrOn9wkZb_k")
+SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1h0Yc_j7U3OgNGlRliMfLj5dWEmxwcjq-wOM8FjX2_cc")
 WORKSHEET_NAME = None
 
 
@@ -244,5 +244,82 @@ def main():
     print("=" * 65)
 
 
-if __name__ == "__main__":
+def run_email_db_campaign():
+    """Sends cold email outreach directly to pending leads in the local SQLite database."""
+    print("=" * 65)
+    print("     📧 XWAKED COLD EMAIL BOT: LOCAL DATABASE CAMPAIGN")
+    print("=" * 65)
+
+    sender_email = db_manager.get_setting("gmail_email", os.getenv("GMAIL_SENDER_EMAIL", ""))
+    app_password = db_manager.get_setting("gmail_app_password", os.getenv("GMAIL_APP_PASSWORD", "")).replace(" ", "")
+
+    if not sender_email or not app_password:
+        print("\n⚠️ [GMAIL CONFIG NEEDED]")
+        print("Please configure your Gmail sender address and 16-character App Password.")
+        sender_email = input(f"Enter Gmail address [{sender_email}]: ").strip() or sender_email
+        app_password = input("Enter Gmail 16-character App Password: ").strip().replace(" ", "") or app_password
+        if not sender_email or not app_password:
+            print("❌ Cannot proceed without Gmail credentials.")
+            return 0
+        db_manager.set_setting("gmail_email", sender_email)
+        db_manager.set_setting("gmail_app_password", app_password)
+
+    leads = db_manager.get_all_leads()
+    pending_email_leads = [
+        l for l in leads
+        if clean_email(l.get("email")) and l.get("email_status") != "Sent"
+    ]
+
+    if not pending_email_leads:
+        print("\n🎉 [NO PENDING EMAILS] No leads found with valid email addresses waiting for outreach.")
+        print("👉 Tip: Run Email Enricher first to discover emails for businesses in your database.")
+        return 0
+
+    print(f"\n[TARGET] Found {len(pending_email_leads)} leads with valid emails ready for outreach.")
+    confirm = input("👉 Start sending cold emails now? (y/n): ").strip().lower()
+    if confirm != "y":
+        print("Cancelled.")
+        return 0
+
+    sent_count = 0
+    fail_count = 0
+
+    for lead in pending_email_leads:
+        lead_id = lead["id"]
+        name = lead["name"]
+        cat = lead["category"]
+        addr = lead["address"]
+        email = clean_email(lead["email"])
+
+        subject, plain, html = generate_email_content(cat, name, addr)
+        print(f"\n[SENDING EMAIL] {name} -> {email}...")
+
+        success, info = send_gmail_smtp(sender_email, app_password, email, subject, plain, html)
+        if success:
+            db_manager.update_email_status(lead_id, "Sent")
+            print(f"  [SUCCESS ✓] Email delivered to {email}!")
+            sent_count += 1
+            delay = random.randint(8, 14)
+            print(f"  [DELAY] Waiting {delay}s before next email...")
+            time.sleep(delay)
+        else:
+            db_manager.update_email_status(lead_id, f"Failed: {info[:35]}")
+            print(f"  [FAILED ✗] {info}")
+            fail_count += 1
+            time.sleep(2)
+
+    print("\n" + "=" * 65)
+    print(f"🎉 [EMAIL CAMPAIGN FINISHED] Delivered: {sent_count} | Failed: {fail_count}")
+    print("=" * 65)
+    return sent_count
+
+
+def interactive_email_menu():
+    """Interactive CLI menu for Cold Email Campaign on Google Sheet."""
     main()
+
+
+if __name__ == "__main__":
+    interactive_email_menu()
+
+
